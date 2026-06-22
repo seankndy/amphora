@@ -26,154 +26,64 @@ fresh for **GTK 4 / libadwaita** with Python.
 - 🔐 Password stored in the system keyring (libsecret), never on disk
 - 🧵 All network I/O runs off the UI thread — the interface never freezes
 
-## Requirements
+## Install
 
-These come from your distribution, not pip (they are GObject-introspection
-bindings, not pure-Python wheels):
+The easiest way to run Amphora is the Flatpak release. It bundles everything
+Amphora needs (GTK4, libadwaita, GStreamer, codecs), so it works the same on any
+distribution.
 
-| Component | Notes |
-|-----------|-------|
-| Python ≥ 3.10 | |
-| GTK 4 + libadwaita ≥ 1.5 | `Adw.PreferencesDialog`, `Adw.Spinner` etc. |
-| PyGObject | `python3-gobject` |
-| GStreamer 1.x | with `playbin`, `souphttpsrc`, and **AAC + MP3** decoders |
-| `cryptography` | Blowfish ECB for the Pandora protocol |
-| `requests` | HTTP transport |
+1. **Make sure Flatpak is installed.** Most modern distros ship it; if not:
 
-On Fedora:
+   ```bash
+   sudo dnf install flatpak        # Fedora
+   sudo apt install flatpak        # Debian/Ubuntu
+   ```
 
-```bash
-sudo dnf install python3-gobject gtk4 libadwaita \
-    gstreamer1-plugins-good gstreamer1-plugins-bad-free \
-    gstreamer1-plugins-ugly gstreamer1-libav \
-    python3-cryptography python3-requests libsecret
-```
+2. **Download the latest release.** Grab `Amphora-vX.Y.Z.flatpak` from the
+   [**Releases**](https://github.com/seankndy/amphora/releases/latest) page.
 
-On Debian/Ubuntu:
+3. **Install it:**
 
-```bash
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
-    gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-    gstreamer1.0-plugins-ugly gstreamer1.0-libav \
-    python3-cryptography python3-requests gir1.2-secret-1
-```
+   ```bash
+   flatpak install --user Amphora-v0.1.0.flatpak
+   ```
 
-## Running
+   (Use the filename you downloaded.) On first install, Flatpak automatically
+   pulls the `org.gnome.Platform` runtime from [Flathub](https://flathub.org) if
+   you don't already have it, so the machine just needs network access. If you've
+   never used Flathub before, add it once with:
 
-From a checkout, without installing:
+   ```bash
+   flatpak remote-add --if-not-exists --user \
+       flathub https://flathub.org/repo/flathub.flatpakrepo
+   ```
 
-```bash
-python3 run.py
-```
+4. **Run it:**
 
-Or install it:
+   ```bash
+   flatpak run net.kndy.Amphora
+   ```
 
-```bash
-pip install --user .
-amphora
-```
+   Amphora also shows up in your application menu like any other app.
 
-### Flatpak
-
-A Flatpak manifest lives in [`flatpak/`](flatpak/). It builds against
-`org.gnome.Platform//50` (so it carries its own GTK4/libadwaita/GStreamer/
-PyGObject) and bundles the only two non-runtime Python deps — `requests` and
-`cryptography` — as pinned wheels in
-[`flatpak/python3-deps.yaml`](flatpak/python3-deps.yaml).
+To update, download the newer `Amphora-vX.Y.Z.flatpak` and run the same
+`flatpak install` command again. To remove it:
 
 ```bash
-sudo dnf install flatpak flatpak-builder    # or: apt install …
-cd flatpak
-./build-flatpak.sh                           # installs runtime, builds, installs app
-flatpak run net.kndy.Amphora
+flatpak uninstall --user net.kndy.Amphora
 ```
 
-The sandbox is granted exactly what Amphora needs: `network` (Pandora + art),
-`pulseaudio` (playback), `wayland`/`x11`/`dri` (UI), and D-Bus access for the
-keyring (`org.freedesktop.secrets`), notifications
-(`org.freedesktop.Notifications`) and MPRIS media-key control
-(`org.mpris.MediaPlayer2.Amphora`). AAC/MP3 decoding is provided by the GNOME
-50 runtime itself (gst-libav / mpg123), so no extra codec extension is needed.
+### What the sandbox can access
 
-To target a different runtime, change `runtime-version` in
-`net.kndy.Amphora.yaml`, then re-pin the wheels for that runtime's Python with
-`./build-flatpak.sh --regen-deps` (the bundled set targets Python 3.13).
+Amphora is granted exactly what it needs and nothing more: `network` (Pandora +
+album art), `pulseaudio` (playback), `wayland`/`x11`/`dri` (UI), and D-Bus access
+for the system keyring, desktop notifications, and MPRIS media-key control.
 
-#### Single-file bundle (move to another machine)
+## Building from source
 
-```bash
-cd flatpak
-./build-flatpak.sh --bundle        # produces net.kndy.Amphora.flatpak
-```
-
-Copy `net.kndy.Amphora.flatpak` to the other machine and install it:
-
-```bash
-flatpak install --user net.kndy.Amphora.flatpak
-flatpak run net.kndy.Amphora
-```
-
-The bundle contains **only the app**, not the ~hundreds-of-MB GNOME runtime.
-It embeds Flathub's address (`--runtime-repo`), so on first install Flatpak
-pulls `org.gnome.Platform//50` from Flathub automatically — the target machine
-needs `flatpak` and network access (or the runtime already installed). For a
-fully offline target, also transfer the runtime once with
-`flatpak create-usb` or by installing `org.gnome.Platform//50` there first.
-
-#### Automated releases
-
-Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
-which builds the bundle in CI and publishes it as a GitHub Release asset
-(`Amphora-<tag>.flatpak`):
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-(Keep the workflow's `gnome-50` container tag in sync with `runtime-version`
-in the manifest.)
-
-## How it works
-
-Amphora speaks Pandora's JSON API v5, the same protocol Pithos has used for
-years:
-
-1. **Partner login** with the built-in `android` partner credentials returns a
-   partner token and an encrypted *sync time*; the client decrypts it (Blowfish)
-   and keeps the clock offset.
-2. **User login** sends your credentials in a Blowfish-ECB-encrypted,
-   hex-encoded body and yields a user auth token.
-3. Content calls (`user.getStationList`, `station.getPlaylist`,
-   `station.addFeedback`, `user.sleepSong`) carry that token. Tracks are
-   streamed with GStreamer's `playbin`.
-
-### Project layout
-
-```
-amphora/
-├── application.py        # Adw.Application, CSS + actions
-├── config.py             # JSON settings + libsecret password storage
-├── player.py             # GStreamer playbin wrapper (GObject signals)
-├── tasks.py              # run blocking work off the GTK main loop
-├── pandora/
-│   ├── crypt.py          # Blowfish ECB encrypt/decrypt
-│   ├── client.py         # JSON API client (login, stations, playlist…)
-│   └── models.py         # Station / Song value objects
-└── ui/
-    ├── window.py         # main window + session/queue orchestration
-    ├── login.py          # sign-in view
-    ├── player_view.py    # now-playing view
-    └── style.css
-```
-
-## Tests
-
-The protocol-critical code (crypto, parsing) has no-network unit tests:
-
-```bash
-python3 -m pytest tests/        # or: python3 tests/run.py
-```
+Prefer to run from a checkout, install with `pip`, or build the Flatpak
+yourself? See [**BUILD.md**](BUILD.md) for distribution dependencies, the
+build scripts, the protocol overview, and how to run the tests.
 
 ## Notes & limitations
 
@@ -181,8 +91,6 @@ python3 -m pytest tests/        # or: python3 tests/run.py
   by Pandora Media. A valid Pandora account is required, and availability is
   subject to Pandora's terms and geographic restrictions.
 - Pandora streams are not seekable; the progress bar is informational only.
-- Bundle a `net.kndy.Amphora.svg` icon under your icon theme to replace the
-  placeholder headphones symbol used in the header and About dialog.
 
 ## License
 
