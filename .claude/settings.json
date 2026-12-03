@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push -u origin:*)",
+      "Bash(git -c push.negotiate=true push -u origin:*)",
+      "Bash(gh api:*)",
+      "Bash(python3 -m pytest:*)",
+      "Bash(/usr/bin/python3.12 -m pytest:*)"
+    ],
+    "deny": [
+      "Bash(git push -u origin main:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git -c push.negotiate=true push -u origin main:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --tags:*)",
+      "Bash(git push origin v*)",
+      "Bash(gh api -X DELETE:*)",
+      "Bash(gh api --method DELETE:*)"
+    ]
+  }
+}
