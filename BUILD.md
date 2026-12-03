@@ -133,6 +133,7 @@ years:
 amphora/
 ├── application.py        # Adw.Application, CSS + actions
 ├── config.py             # JSON settings + libsecret password storage
+├── feedback.py           # wording for the Ban / Tired confirmations
 ├── player.py             # GStreamer playbin wrapper (GObject signals)
 ├── tasks.py              # run blocking work off the GTK main loop
 ├── pandora/
@@ -141,6 +142,7 @@ amphora/
 │   └── models.py         # Station / Song value objects
 └── ui/
     ├── window.py         # main window + session/queue orchestration
+    ├── confirm.py        # Ban / Tired confirmation dialog
     ├── login.py          # sign-in view
     ├── player_view.py    # now-playing view
     └── style.css
@@ -153,3 +155,7 @@ The protocol-critical code (crypto, parsing) has no-network unit tests:
 ```bash
 python3 -m pytest tests/        # or: python3 tests/run.py
 ```
+
+GTK-dependent tests (the confirmation dialogs) skip without PyGObject,
+libadwaita ≥ 1.5 and a display; run them headless with
+`xvfb-run python3 -m pytest tests/`.
