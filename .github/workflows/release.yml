@@ -1,20 +1,51 @@
 name: Release
 
-# Tag a commit (e.g. `git tag v0.1.0 && git push origin v0.1.0`) to build the
-# Flatpak bundle and publish it as a GitHub Release. `workflow_dispatch` lets
-# you build the bundle manually (as an artifact) without cutting a release.
+# Publishes a GitHub Release with the Flatpak bundle attached. Two ways in:
+#   - push a `v*` tag (manual: `git tag v0.1.0 && git push origin v0.1.0`), or
+#   - run this workflow with a `tag` input (how the automated maintainer
+#     releases): the tag is created on the dispatched commit by the release step.
+# Dispatching with an empty `tag` only builds the bundle as an artifact.
+# Either way, the version in pyproject.toml, amphora/__init__.py and the
+# metainfo <releases> list must already match the tag (bumped in a merged PR).
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. v0.2.0 (empty = build only)'
+        required: false
+        default: ''
 
 permissions:
   contents: write   # required to create the release
 
+env:
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
 jobs:
+  verify:
+    name: Verify version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version strings match the tag
+        if: env.TAG != ''
+        run: |
+          set -eu
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Bad tag: $TAG"; exit 1;; esac
+          V="${TAG#v}"
+          grep -qx "version = \"$V\"" pyproject.toml || { echo "pyproject.toml is not $V"; exit 1; }
+          grep -qx "__version__ = \"$V\"" amphora/__init__.py || { echo "amphora/__init__.py is not $V"; exit 1; }
+          grep -q "<release version=\"$V\"" data/net.kndy.Amphora.metainfo.xml || { echo "metainfo has no $V release"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null && [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "Tag $TAG already exists"; exit 1
+          fi
+
   build:
     name: Build Flatpak bundle
+    needs: verify
     runs-on: ubuntu-latest
     container:
       # Pre-loaded with org.gnome.Platform/Sdk//50. Bump this tag in lockstep
@@ -46,7 +77,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - name: Download bundle
@@ -55,11 +86,13 @@ jobs:
           name: net.kndy.Amphora.flatpak
 
       - name: Name the asset after the tag
-        run: mv net.kndy.Amphora.flatpak "Amphora-${GITHUB_REF_NAME}.flatpak"
+        run: mv net.kndy.Amphora.flatpak "Amphora-${TAG}.flatpak"
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
           files: Amphora-*.flatpak
           generate_release_notes: true
           fail_on_unmatched_files: true
