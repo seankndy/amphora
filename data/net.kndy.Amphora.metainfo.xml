@@ -43,6 +43,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-03">
+      <description>
+        <p>Banning a song or marking it "tired of this song" now asks for confirmation first, so a stray click no longer removes a track.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-06-02">
       <description><p>Initial release.</p></description>
     </release>
