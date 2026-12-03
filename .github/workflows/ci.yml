@@ -1,0 +1,40 @@
+name: CI
+
+# Runs on every PR and on pushes to main: unit tests, plus a full Flatpak
+# build so dependency and runtime bumps are proven to build before merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'   # matches the GNOME 50 runtime's Python
+      - run: pip install cryptography requests pytest
+      - run: python -m pytest tests/ -v
+
+  flatpak:
+    name: Flatpak build
+    runs-on: ubuntu-latest
+    container:
+      # Keep in lockstep with release.yml and runtime-version in the manifest.
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: net.kndy.Amphora.flatpak
+          manifest-path: flatpak/net.kndy.Amphora.yaml
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: false
