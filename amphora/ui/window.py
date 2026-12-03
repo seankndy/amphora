@@ -14,6 +14,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 import requests
 
 from ..config import Config
+from ..feedback import BAN, TIRED
 from ..mpris import MPRIS
 from ..notifications import Notifier
 from ..pandora import (
@@ -25,6 +26,7 @@ from ..pandora import (
 )
 from ..player import Player
 from ..tasks import run_async
+from .confirm import CONFIRM_RESPONSE, build_feedback_dialog
 from .mini_view import MiniView
 
 # Window geometry per display mode: (default_w, default_h, min_w, min_h).
@@ -126,8 +128,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._player_view.connect("play-pause", lambda *_: self.player.toggle())
         self._player_view.connect("skip", lambda *_: self._skip())
         self._player_view.connect("love", lambda *_: self._rate(True))
-        self._player_view.connect("ban", lambda *_: self._rate(False))
-        self._player_view.connect("tired", lambda *_: self._tired())
+        self._player_view.connect("ban", lambda *_: self._confirm_feedback(BAN))
+        self._player_view.connect("tired", lambda *_: self._confirm_feedback(TIRED))
         self._player_view.connect("volume-changed", self._on_volume_changed)
         self._stack.add_named(self._player_view, "player")
 
@@ -135,8 +137,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._mini_view.connect("play-pause", lambda *_: self.player.toggle())
         self._mini_view.connect("skip", lambda *_: self._skip())
         self._mini_view.connect("love", lambda *_: self._rate(True))
-        self._mini_view.connect("ban", lambda *_: self._rate(False))
-        self._mini_view.connect("tired", lambda *_: self._tired())
+        self._mini_view.connect("ban", lambda *_: self._confirm_feedback(BAN))
+        self._mini_view.connect("tired", lambda *_: self._confirm_feedback(TIRED))
         self._mini_view.connect("exit-mini", lambda *_: self._set_display_mode("normal"))
         self._mini_view.connect("menu-request", self._show_mini_menu)
         self._stack.add_named(self._mini_view, "mini")
@@ -533,6 +535,33 @@ class AmphoraWindow(Adw.ApplicationWindow):
         station = self._current_station
         if song is None or station is None:
             return
+        self._send_rating(song, station, positive)
+
+    def _confirm_feedback(self, kind: str) -> None:
+        """Ask before banning a song or marking it Tired.
+
+        The song (and station) are captured now, so the choice applies to the
+        song that was playing when the button was pressed even if playback
+        moves on while the dialog is open.
+        """
+        song = self._current
+        station = self._current_station
+        if song is None or (kind == BAN and station is None):
+            return
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response != CONFIRM_RESPONSE:
+                return
+            if kind == BAN:
+                self._send_rating(song, station, positive=False)
+            else:
+                self._send_tired(song)
+
+        dialog = build_feedback_dialog(kind, song)
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _send_rating(self, song: Song, station: Station, positive: bool) -> None:
         song.rating = 1 if positive else -1
 
         def call() -> None:
@@ -547,14 +576,10 @@ class AmphoraWindow(Adw.ApplicationWindow):
             ),
             on_error=self._on_api_error,
         )
-        if not positive:
+        if not positive and song is self._current:
             self._skip()
 
-    def _tired(self) -> None:
-        song = self._current
-        if song is None:
-            return
-
+    def _send_tired(self, song: Song) -> None:
         def call() -> None:
             self._with_relogin(self.client.sleep_song, song.track_token)
 
@@ -563,7 +588,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
             on_success=lambda _r: self._toast("Tired of this song — skipping."),
             on_error=self._on_api_error,
         )
-        self._skip()
+        if song is self._current:
+            self._skip()
 
     # -- player callbacks --------------------------------------------------
 

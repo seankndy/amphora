@@ -21,7 +21,7 @@ fresh for **GTK 4 / libadwaita** with Python.
 - 🎵 Adaptive GTK4 / libadwaita interface that feels at home on modern GNOME
 - 📻 Station list with QuickMix, instant switching
 - ⏯️ Play / pause, skip, and album-art "now playing" view
-- 👍 👎 ⏰ Love, ban, and *tired of this song* feedback to shape your stations
+- 👍 👎 ⏰ Love, ban, and *tired of this song* feedback to shape your stations (ban and tired ask before they act)
 - 🎚️ Selectable audio quality (high / medium / low)
 - 🔐 Password stored in the system keyring (libsecret), never on disk
 - 🧵 All network I/O runs off the UI thread — the interface never freezes
