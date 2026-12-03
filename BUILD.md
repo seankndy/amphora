@@ -13,7 +13,7 @@ bindings, not pure-Python wheels):
 | Component | Notes |
 |-----------|-------|
 | Python ≥ 3.10 | |
-| GTK 4 + libadwaita ≥ 1.5 | `Adw.PreferencesDialog`, `Adw.Spinner` etc. |
+| GTK 4 + libadwaita ≥ 1.6 | `Adw.Spinner` needs 1.6 (Ubuntu 24.04 ships 1.5 — too old) |
 | PyGObject | `python3-gobject` |
 | GStreamer 1.x | with `playbin`, `souphttpsrc`, and **AAC + MP3** decoders |
 | `cryptography` | Blowfish ECB for the Pandora protocol |
