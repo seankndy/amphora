@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amphora"
-version = "0.2.1"
+version = "0.2.2"
 description = "A modern libadwaita client for Pandora Internet Radio, in the spirit of Pithos."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -43,6 +43,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.2" date="2026-12-07">
+      <description>
+        <p>Amphora now remembers the size of the full player and the mini player separately, and whether the full player was maximized, and reopens at those sizes.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-07">
       <description>
         <ul>
