@@ -29,7 +29,9 @@ The owner confirms new features and still has the final say on anything.
    `pyproject.toml` and `amphora/__init__.py`, and adding a `<release>` entry
    (version, date, short notes) at the top of `<releases>` in
    `data/net.kndy.Amphora.metainfo.xml`. Semver: patch for fixes/dep bumps,
-   minor for features.
+   minor for features. Those are the only places the version is written:
+   everything else (e.g. the About dialog) reads `amphora.__version__`, and
+   `tests/test_version.py` fails if a number is hard-coded or they disagree.
 2. Once it has merged, dispatch the release workflow on `main`:
    `gh api repos/seankndy/amphora/actions/workflows/release.yml/dispatches -f ref=main -f inputs[tag]=vX.Y.Z`
    It verifies the version strings, builds the Flatpak, creates the tag and
