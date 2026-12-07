@@ -13,6 +13,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 
 import requests
 
+from .. import __version__
 from ..config import Config
 from ..feedback import BAN, TIRED
 from ..mpris import MPRIS
@@ -705,7 +706,7 @@ class AmphoraWindow(Adw.ApplicationWindow):
             application_name="Amphora",
             application_icon="net.kndy.Amphora",
             developer_name="Amphora contributors",
-            version="0.1.0",
+            version=__version__,
             comments=(
                 "A modern libadwaita client for Pandora Internet Radio, "
                 "in the spirit of Pithos."
