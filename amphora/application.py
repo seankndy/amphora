@@ -74,6 +74,8 @@ class AmphoraApplication(Adw.Application):
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Primary>q"])
+        # Gtk.Window's built-in close action; closing the window quits.
+        self.set_accels_for_action("window.close", ["<Primary>w"])
         self.set_accels_for_action("win.toggle-mini", ["<Primary>m"])
 
 
