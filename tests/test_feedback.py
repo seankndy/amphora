@@ -1,11 +1,11 @@
 """Tests for the Ban / Tired confirmation dialogs."""
 
-import os
-
 import pytest
 
 from amphora.feedback import BAN, TIRED, confirmation_for
 from amphora.pandora import Song
+
+from .gtk_support import require_adw
 
 
 def _song(title="Hey Jude", artist="The Beatles") -> Song:
@@ -46,23 +46,7 @@ def test_unknown_kind_rejected():
 
 
 def _adw():
-    # Touching GTK without a display can segfault, so check first.
-    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        pytest.skip("no display")
-    try:
-        import gi
-
-        gi.require_version("Gtk", "4.0")
-        gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gtk
-    except (ValueError, ImportError):
-        pytest.skip("GTK 4 / libadwaita not available")
-    if (Adw.get_major_version(), Adw.get_minor_version()) < (1, 5):
-        pytest.skip("Adw.AlertDialog needs libadwaita 1.5")
-    if not Gtk.init_check():
-        pytest.skip("display not usable")
-    Adw.init()
-    return Adw
+    return require_adw()
 
 
 @pytest.mark.parametrize("kind", [BAN, TIRED])

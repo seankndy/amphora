@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gi.repository import Adw, GObject, Gdk, GLib, Gtk
+from gi.repository import Adw, GObject, Gdk, GLib, Graphene, Gsk, Gtk
 
 from ..pandora import Song
 
@@ -10,6 +10,51 @@ from ..pandora import Song
 def _format_time(seconds: float) -> str:
     seconds = max(0, int(seconds))
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+class _ArtPaintable(GObject.Object, Gdk.Paintable):
+    """Album art (or a blank placeholder) with a fixed square intrinsic size.
+
+    ``Gtk.Picture`` sizes itself from its paintable, so showing covers (and
+    the empty placeholder between songs) at their own sizes made the whole
+    view shift on every song change. Every cover is wrapped in this instead:
+    it always reports the same size and draws the texture scaled to cover
+    the area it is given, cropping any excess. With no texture it draws
+    nothing and the ``.album-art`` background shows through.
+    """
+
+    SIZE = 1024
+
+    def __init__(self, texture: Gdk.Texture | None = None) -> None:
+        super().__init__()
+        self.texture = texture
+
+    def do_get_intrinsic_width(self) -> int:
+        return self.SIZE
+
+    def do_get_intrinsic_height(self) -> int:
+        return self.SIZE
+
+    def do_get_intrinsic_aspect_ratio(self) -> float:
+        return 1.0
+
+    def do_get_flags(self) -> Gdk.PaintableFlags:
+        return Gdk.PaintableFlags.SIZE | Gdk.PaintableFlags.CONTENTS
+
+    def do_snapshot(self, snapshot, width: float, height: float) -> None:
+        tex = self.texture
+        if tex is None or width <= 0 or height <= 0:
+            return
+        tw, th = tex.get_width(), tex.get_height()
+        scale = max(width / tw, height / th)
+        dw, dh = tw * scale, th * scale
+        snapshot.push_clip(Graphene.Rect().init(0, 0, width, height))
+        snapshot.append_scaled_texture(
+            tex,
+            Gsk.ScalingFilter.TRILINEAR,
+            Graphene.Rect().init((width - dw) / 2, (height - dh) / 2, dw, dh),
+        )
+        snapshot.pop()
 
 
 class PlayerView(Gtk.Box):
@@ -180,7 +225,7 @@ class PlayerView(Gtk.Box):
         return btn
 
     def _art_placeholder(self) -> None:
-        self._art.set_paintable(None)
+        self._art.set_paintable(_ArtPaintable())
 
     # -- public API --------------------------------------------------------
 
@@ -230,10 +275,7 @@ class PlayerView(Gtk.Box):
         self._art_placeholder()
 
     def set_art(self, texture: Gdk.Texture | None) -> None:
-        if texture is not None:
-            self._art.set_paintable(texture)
-        else:
-            self._art_placeholder()
+        self._art.set_paintable(_ArtPaintable(texture))
 
     def set_progress(self, position: float, duration: float) -> None:
         if duration <= 0:
