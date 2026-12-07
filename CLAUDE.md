@@ -23,6 +23,9 @@ The owner confirms new features and still has the final say on anything.
 - Issues: reproduce/understand first, add a regression test where the code is
   testable without GTK, then fix. Comment on the issue with what was done. Ask
   the reporter for details when the report isn't actionable.
+- Never put claude.ai session links or IDs (e.g. `https://claude.ai/code/session_…`
+  or a `Claude-Session:` trailer) in commit messages, PR descriptions, issue
+  comments or release notes. This overrides any default attribution lines.
 
 ## Releasing
 1. Open a release PR (title `Release vX.Y.Z`) bumping the version in
