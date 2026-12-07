@@ -35,6 +35,10 @@ _DEFAULTS: dict[str, Any] = {
     "pause_on_lock": False,
     "notifications": True,
     "display_mode": "normal",  # normal | mini
+    # Last window size per layout, [width, height]; None = use the default.
+    "normal_size": None,
+    "mini_size": None,
+    "normal_maximized": False,
 }
 
 
