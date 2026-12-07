@@ -43,6 +43,15 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.1" date="2026-12-07">
+      <description>
+        <ul>
+          <li>The now-playing view no longer shifts around when the song (and its album art) changes.</li>
+          <li>Ctrl+W closes the window.</li>
+          <li>The About dialog shows the correct version.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-03">
       <description>
         <p>Banning a song or marking it "tired of this song" now asks for confirmation first, so a stray click no longer removes a track.</p>
