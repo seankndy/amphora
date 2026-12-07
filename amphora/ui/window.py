@@ -16,6 +16,7 @@ import requests
 from .. import __version__
 from ..config import Config
 from ..feedback import BAN, TIRED
+from ..geometry import LAYOUTS, NORMAL, restore_size
 from ..mpris import MPRIS
 from ..notifications import Notifier
 from ..pandora import (
@@ -30,11 +31,6 @@ from ..tasks import run_async
 from .confirm import CONFIRM_RESPONSE, build_feedback_dialog
 from .mini_view import MiniView
 
-# Window geometry per display mode: (default_w, default_h, min_w, min_h).
-# The mini minimum is kept large enough that the controls never clip — the
-# overlaid chrome doesn't contribute to the window's own size request.
-_NORMAL_GEOMETRY = (420, 720, 360, 520)
-_MINI_GEOMETRY = (300, 300, 260, 240)
 from .login import LoginView
 from .player_view import PlayerView
 
@@ -61,8 +57,15 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._notifier = Notifier()
 
         self.set_title("Amphora")
-        self.set_default_size(420, 720)
-        self.set_size_request(360, 520)
+        # Open at the size the full player had last time (mini mode, if it was
+        # in use, is restored with its own size once signed in).
+        self._layout = "normal"
+        self._size_saved = False
+        self.set_default_size(*restore_size(self.config.get("normal_size"), NORMAL))
+        self.set_size_request(NORMAL.min_width, NORMAL.min_height)
+        if self.config.get("normal_maximized"):
+            self.maximize()
+        self.connect("close-request", self._on_close_request)
 
         self._build_ui()
         self._wire_player()
@@ -243,10 +246,6 @@ class AmphoraWindow(Adw.ApplicationWindow):
         """Reflect the current display mode + login state in the window."""
         logged_in = self.client.is_logged_in
         mini = logged_in and self._display_mode == "mini"
-        if mini:
-            geom = _MINI_GEOMETRY
-        else:
-            geom = _NORMAL_GEOMETRY
 
         # The header is hidden in mini mode so the art fills the window.
         self._header.set_visible(not mini)
@@ -254,9 +253,44 @@ class AmphoraWindow(Adw.ApplicationWindow):
         if logged_in:
             self._stack.set_visible_child_name("mini" if mini else "player")
 
+        layout = "mini" if mini else "normal"
+        if layout == self._layout:
+            return
+        # Leaving a layout: remember its size, then restore the other's.
+        self._remember_size()
+        self._layout = layout
+        geom = LAYOUTS[layout]
+        if layout == "mini":
+            self.unmaximize()
         # Resize live: clear the min-size first so the window may shrink.
-        self.set_size_request(geom[2], geom[3])
-        self.set_default_size(geom[0], geom[1])
+        self.set_size_request(geom.min_width, geom.min_height)
+        self.set_default_size(*restore_size(self.config.get(f"{layout}_size"), geom))
+        if layout == "normal" and self.config.get("normal_maximized"):
+            self.maximize()
+        self.config.save()
+
+    def _remember_size(self) -> None:
+        """Store the current layout's size (and maximized state) in config.
+
+        GTK keeps the default size in step with the user's resizes (but not
+        while maximized), which makes it the size to restore next time.
+        """
+        width, height = self.get_default_size()
+        if width > 0 and height > 0:
+            self.config.set(f"{self._layout}_size", [width, height])
+        if self._layout == "normal":
+            self.config.set("normal_maximized", self.is_maximized())
+
+    def _save_window_state(self) -> None:
+        if self._size_saved:
+            return
+        self._size_saved = True
+        self._remember_size()
+        self.config.save()
+
+    def _on_close_request(self, _window: Gtk.Window) -> bool:
+        self._save_window_state()
+        return False  # let the window close
 
     def _show_mini_menu(self, mini_view: MiniView, x: float, y: float) -> None:
         menu = Gio.Menu()
@@ -280,6 +314,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
 
     def shutdown(self) -> None:
         """Release D-Bus resources; called on application shutdown."""
+        # Ctrl+Q quits without a close-request, so save the size here too.
+        self._save_window_state()
         self._notifier.close()
         if getattr(self, "_mpris", None) is not None:
             self._mpris.shutdown()
