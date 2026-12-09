@@ -134,6 +134,8 @@ amphora/
 ├── application.py        # Adw.Application, CSS + actions
 ├── config.py             # JSON settings + libsecret password storage
 ├── feedback.py           # wording for the Ban / Tired confirmations
+├── geometry.py           # full/mini window sizes + restoring saved ones
+├── stream_errors.py      # recognising "Forbidden" (expired stream) errors
 ├── player.py             # GStreamer playbin wrapper (GObject signals)
 ├── tasks.py              # run blocking work off the GTK main loop
 ├── pandora/

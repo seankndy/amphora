@@ -12,6 +12,8 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, GObject, Gst  # noqa: E402
 
+from .stream_errors import is_forbidden_text
+
 Gst.init(None)
 
 
@@ -19,8 +21,9 @@ class Player(GObject.Object):
     __gsignals__ = {
         # Emitted when the current track finishes naturally.
         "eos": (GObject.SignalFlags.RUN_FIRST, None, ()),
-        # (message,)
-        "error": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # (message, stream_forbidden) — stream_forbidden is True when the
+        # server refused the stream (HTTP 401/403), e.g. an expired URL.
+        "error": (GObject.SignalFlags.RUN_FIRST, None, (str, bool)),
         # ("playing" | "paused" | "stopped" | "buffering",)
         "state-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         # (position_seconds, duration_seconds)
@@ -112,9 +115,13 @@ class Player(GObject.Object):
         self.emit("eos")
 
     def _on_error(self, _bus: Gst.Bus, msg: Gst.Message) -> None:
-        err, _debug = msg.parse_error()
+        err, debug = msg.parse_error()
         self.stop()
-        self.emit("error", err.message if err else "Playback error")
+        message = err.message if err else "Playback error"
+        forbidden = bool(err) and err.matches(
+            Gst.ResourceError.quark(), Gst.ResourceError.NOT_AUTHORIZED
+        )
+        self.emit("error", message, forbidden or is_forbidden_text(message, debug))
 
     def _on_buffering(self, _bus: Gst.Bus, msg: Gst.Message) -> None:
         percent = msg.parse_buffering()
