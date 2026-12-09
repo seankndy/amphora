@@ -207,11 +207,13 @@ class PandoraClient:
                 "audioAdPlaybackEnabled": False,
             },
         )
+        fetched_at = time.time()
         songs: list[Song] = []
         for item in result.get("items", []):
             if not item.get("songName"):
                 continue  # advertisement token, skip
             song = Song.from_json(item, quality=quality)
+            song.fetched_at = fetched_at
             if song.audio_url:
                 songs.append(song)
         return songs

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -15,6 +16,11 @@ _QUALITY_ORDER = {
 RATING_NONE = 0
 RATING_LOVE = 1
 RATING_BAN = -1
+
+# Pandora's audio URLs are signed and stop working after a while (the server
+# answers 403 Forbidden). Treat a fetched song as stale after this long; a
+# fresh playlist is cheap, a dead stream is a "Forbidden" error.
+SONG_URL_LIFETIME = 60 * 60
 
 
 @dataclass(slots=True)
@@ -56,6 +62,9 @@ class Song:
     is_ad: bool = False
     bitrate: str = ""
     encoding: str = ""
+    # Wall-clock time (time.time()) the playlist containing this song was
+    # fetched. Wall clock, not monotonic, so time spent suspended counts.
+    fetched_at: float = 0.0
 
     @classmethod
     def from_json(cls, data: dict[str, Any], quality: str = "high") -> "Song":
@@ -101,6 +110,14 @@ class Song:
                     str(entry.get("encoding", "")),
                 )
         return "", "", ""
+
+    def is_expired(self, now: float | None = None) -> bool:
+        """Whether this song's stream URL is probably no longer valid."""
+        if not self.fetched_at:
+            return False
+        if now is None:
+            now = time.time()
+        return now - self.fetched_at >= SONG_URL_LIFETIME
 
     @property
     def is_loved(self) -> bool:

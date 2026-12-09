@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import gi
 
@@ -36,6 +37,9 @@ from .player_view import PlayerView
 
 # Refill the queue once this many songs (or fewer) remain.
 _REFILL_THRESHOLD = 2
+# Stop auto-skipping after this many playback errors in a row (rather than
+# cycling through songs forever) and wait for the user to press play.
+_MAX_ERROR_STREAK = 3
 
 
 class AmphoraWindow(Adw.ApplicationWindow):
@@ -50,6 +54,11 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._current: Song | None = None
         self._current_station: Station | None = None
         self._refilling = False
+        # A refill was requested with "play when it arrives".
+        self._play_after_refill = False
+        # Consecutive playback errors, and whether we gave up auto-skipping.
+        self._error_streak = 0
+        self._stalled = False
         self._art_token = 0
         self._art_session = requests.Session()
         self._current_texture: Gdk.Texture | None = None
@@ -129,7 +138,7 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._login_view, "login")
 
         self._player_view = PlayerView()
-        self._player_view.connect("play-pause", lambda *_: self.player.toggle())
+        self._player_view.connect("play-pause", lambda *_: self._play_pause())
         self._player_view.connect("skip", lambda *_: self._skip())
         self._player_view.connect("love", lambda *_: self._rate(True))
         self._player_view.connect("ban", lambda *_: self._confirm_feedback(BAN))
@@ -138,7 +147,7 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._player_view, "player")
 
         self._mini_view = MiniView()
-        self._mini_view.connect("play-pause", lambda *_: self.player.toggle())
+        self._mini_view.connect("play-pause", lambda *_: self._play_pause())
         self._mini_view.connect("skip", lambda *_: self._skip())
         self._mini_view.connect("love", lambda *_: self._rate(True))
         self._mini_view.connect("ban", lambda *_: self._confirm_feedback(BAN))
@@ -202,8 +211,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
     def _setup_mpris(self) -> None:
         try:
             self._mpris: MPRIS | None = MPRIS(
-                on_play_pause=lambda: self.player.toggle(),
-                on_play=lambda: self.player.play(),
+                on_play_pause=self._play_pause,
+                on_play=self._resume,
                 on_pause=lambda: self.player.pause(),
                 on_stop=lambda: self.player.stop(),
                 on_next=lambda: self._skip(),
@@ -375,6 +384,9 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._queue = []
         self._current = None
         self._current_station = None
+        self._play_after_refill = False
+        self._error_streak = 0
+        self._stalled = False
         self._station_dropdown.set_visible(False)
         self._station_model.splice(0, self._station_model.get_n_items(), [])
         self._player_view.set_controls_sensitive(False)
@@ -437,12 +449,20 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self.config.save()
         self._queue = []
         self._current = None
+        self._error_streak = 0
         self.player.stop()
         self._refill_queue(then_play=True)
 
     # -- playback queue ----------------------------------------------------
 
     def _refill_queue(self, *, then_play: bool = False) -> None:
+        """Fetch more songs; with ``then_play``, start the next one on arrival.
+
+        A play request made while a fetch is already running is remembered
+        (not dropped), so it can't leave playback stuck.
+        """
+        if then_play:
+            self._play_after_refill = True
         if self._refilling or not self._current_station:
             return
         self._refilling = True
@@ -456,21 +476,36 @@ class AmphoraWindow(Adw.ApplicationWindow):
 
         def done(songs: list[Song]) -> None:
             self._refilling = False
-            # Ignore results if the station changed while fetching.
             if not self._current_station or station.token != self._current_station.token:
+                # The station changed while fetching: fetch for the new one.
+                if self._play_after_refill:
+                    self._refill_queue()
                 return
             self._queue.extend(songs)
-            if then_play and self._current is None:
-                self._play_next()
+            if self._play_after_refill:
+                self._play_after_refill = False
+                if songs:
+                    self._play_next()
+                else:
+                    self._toast("Pandora sent no songs. Press play to try again.")
 
         def failed(exc: Exception) -> None:
             self._refilling = False
+            self._play_after_refill = False
             self._on_api_error(exc)
 
         run_async(fetch, on_success=done, on_error=failed)
 
+    def _drop_expired(self) -> None:
+        """Forget queued songs whose stream URLs have probably expired."""
+        now = time.time()
+        self._queue = [s for s in self._queue if not s.is_expired(now)]
+
     def _play_next(self) -> None:
+        self._stalled = False
+        self._drop_expired()
         if not self._queue:
+            self._current = None
             self._refill_queue(then_play=True)
             return
         song = self._queue.pop(0)
@@ -488,6 +523,34 @@ class AmphoraWindow(Adw.ApplicationWindow):
         self._load_art(song)
         if len(self._queue) <= _REFILL_THRESHOLD:
             self._refill_queue()
+
+    def _play_pause(self) -> None:
+        if self.player.is_playing:
+            self.player.pause()
+        else:
+            self._resume()
+
+    def _resume(self) -> None:
+        """Play/resume, moving on to fresh songs if the current stream is dead.
+
+        After a long pause the paused song's URL has expired, so resuming it
+        would only fail with "Forbidden"; after repeated errors playback has
+        stopped. In both cases start the next (fresh) song instead.
+        """
+        song = self._current
+        if song is None:
+            if self._current_station and not self._refilling:
+                self._refill_queue(then_play=True)
+            return
+        if song.is_expired() or self._stalled:
+            if song.is_expired():
+                self._toast("It’s been a while — picking up with fresh songs.")
+            self._stalled = False
+            self._error_streak = 0
+            self.player.stop()
+            self._play_next()
+            return
+        self.player.play()
 
     def _skip(self) -> None:
         self.player.stop()
@@ -632,6 +695,8 @@ class AmphoraWindow(Adw.ApplicationWindow):
 
     def _on_player_state(self, _player: Player, state: str) -> None:
         playing = state == "playing"
+        if playing:
+            self._error_streak = 0
         self._player_view.set_playing(playing)
         self._mini_view.set_playing(playing)
         if self._mpris is not None:
@@ -645,13 +710,31 @@ class AmphoraWindow(Adw.ApplicationWindow):
         if percent < 100:
             self._player_view.pulse()
 
-    def _on_player_error(self, _player: Player, message: str) -> None:
-        self._toast(f"Playback error: {message}")
-        # Skip past an unplayable track rather than getting stuck.
-        GLib.timeout_add(1200, self._advance_after_error)
+    def _on_player_error(self, _player: Player, message: str, forbidden: bool) -> None:
+        song = self._current
+        if song is None:
+            return
+        self._error_streak += 1
+        stale = forbidden or song.is_expired()
+        if stale:
+            # Songs fetched with (or before) this one have stale URLs too;
+            # skipping through them one by one is the "Forbidden" loop.
+            self._queue = [s for s in self._queue if s.fetched_at > song.fetched_at]
+        if self._error_streak >= _MAX_ERROR_STREAK:
+            self._stalled = True
+            self._toast("Couldn’t play several songs in a row. Press play to try again.")
+            return
+        if stale:
+            self._toast("Song link expired — loading fresh songs.")
+        else:
+            self._toast(f"Playback error: {message}")
+        # Skip past an unplayable track rather than getting stuck — unless the
+        # user has already moved on by the time this fires.
+        GLib.timeout_add(1200, self._advance_after_error, song)
 
-    def _advance_after_error(self) -> bool:
-        self._play_next()
+    def _advance_after_error(self, song: Song) -> bool:
+        if self._current is song and not self._stalled:
+            self._play_next()
         return GLib.SOURCE_REMOVE
 
     # -- volume ------------------------------------------------------------
