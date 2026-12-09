@@ -43,6 +43,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.3" date="2026-12-09">
+      <description>
+        <p>Fixes a "Forbidden" error that made Amphora skip through songs in a loop after it had been paused for a while. Expired song links are now replaced with fresh songs, and playback stops after repeated errors instead of cycling forever.</p>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-12-07">
       <description>
         <p>Amphora now remembers the size of the full player and the mini player separately, and whether the full player was maximized, and reopens at those sizes.</p>
