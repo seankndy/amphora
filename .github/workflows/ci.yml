@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'   # matches the GNOME 51 runtime's Python
+          python-version: '3.14'   # matches the GNOME 51 runtime's Python
       - run: pip install cryptography requests pytest
       - run: python -m pytest tests/ -v
 

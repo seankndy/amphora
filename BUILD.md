@@ -76,7 +76,7 @@ keyring (`org.freedesktop.secrets`), notifications
 
 To target a different runtime, change `runtime-version` in
 `net.kndy.Amphora.yaml`, then re-pin the wheels for that runtime's Python with
-`./build-flatpak.sh --regen-deps` (the bundled set targets Python 3.13).
+`./build-flatpak.sh --regen-deps` (the bundled set targets Python 3.14).
 
 ### Single-file bundle (move to another machine)
 

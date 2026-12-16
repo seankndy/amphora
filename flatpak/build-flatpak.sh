@@ -22,7 +22,7 @@ fi
 cd "$(dirname "$0")"
 
 RUNTIME_VERSION='51'
-PY_VERSION='313'   # Python shipped by org.gnome.Platform//51
+PY_VERSION='314'   # Python shipped by org.gnome.Platform//51
 FLATHUB='https://flathub.org/repo/flathub.flatpakrepo'
 WORK=/tmp/amphora-flatpak
 
