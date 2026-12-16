@@ -29,7 +29,7 @@ jobs:
     name: Verify version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check version strings match the tag
         if: env.TAG != ''
         run: |
@@ -54,7 +54,7 @@ jobs:
       options: --privileged
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
@@ -68,7 +68,7 @@ jobs:
           repository-url: https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Upload bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: net.kndy.Amphora.flatpak
           path: net.kndy.Amphora.flatpak
@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: net.kndy.Amphora.flatpak
 
@@ -89,7 +89,7 @@ jobs:
         run: mv net.kndy.Amphora.flatpak "Amphora-${TAG}.flatpak"
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
