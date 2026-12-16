@@ -1,5 +1,5 @@
 # Pinned Python dependencies not provided by org.gnome.Platform.
-# Wheels target Python 3.13 (the GNOME 50 runtime) / manylinux x86_64.
+# Wheels target Python 3.13 (the GNOME 51 runtime) / manylinux x86_64.
 # Regenerate for another runtime with build-flatpak.sh's --regen-deps step.
 name: python3-deps
 buildsystem: simple

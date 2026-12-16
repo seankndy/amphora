@@ -55,7 +55,7 @@ amphora
 ## Building the Flatpak
 
 A Flatpak manifest lives in [`flatpak/`](flatpak/). It builds against
-`org.gnome.Platform//50` (so it carries its own GTK4/libadwaita/GStreamer/
+`org.gnome.Platform//51` (so it carries its own GTK4/libadwaita/GStreamer/
 PyGObject) and bundles the only two non-runtime Python deps — `requests` and
 `cryptography` — as pinned wheels in
 [`flatpak/python3-deps.yaml`](flatpak/python3-deps.yaml).
@@ -72,7 +72,7 @@ The sandbox is granted exactly what Amphora needs: `network` (Pandora + art),
 keyring (`org.freedesktop.secrets`), notifications
 (`org.freedesktop.Notifications`) and MPRIS media-key control
 (`org.mpris.MediaPlayer2.Amphora`). AAC/MP3 decoding is provided by the GNOME
-50 runtime itself (gst-libav / mpg123), so no extra codec extension is needed.
+51 runtime itself (gst-libav / mpg123), so no extra codec extension is needed.
 
 To target a different runtime, change `runtime-version` in
 `net.kndy.Amphora.yaml`, then re-pin the wheels for that runtime's Python with
@@ -94,10 +94,10 @@ flatpak run net.kndy.Amphora
 
 The bundle contains **only the app**, not the ~hundreds-of-MB GNOME runtime.
 It embeds Flathub's address (`--runtime-repo`), so on first install Flatpak
-pulls `org.gnome.Platform//50` from Flathub automatically — the target machine
+pulls `org.gnome.Platform//51` from Flathub automatically — the target machine
 needs `flatpak` and network access (or the runtime already installed). For a
 fully offline target, also transfer the runtime once with
-`flatpak create-usb` or by installing `org.gnome.Platform//50` there first.
+`flatpak create-usb` or by installing `org.gnome.Platform//51` there first.
 
 ### Automated releases
 
@@ -110,7 +110,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-(Keep the workflow's `gnome-50` container tag in sync with `runtime-version`
+(Keep the workflow's `gnome-51` container tag in sync with `runtime-version`
 in the manifest.)
 
 ## How it works
