@@ -46,7 +46,7 @@ The owner confirms new features and still has the final say on anything.
 - Things to keep current: the GNOME runtime (Flathub's `org.gnome.Platform`),
   the pinned wheels below, and the GitHub Actions used in `.github/workflows/`.
 - Python deps for the Flatpak are pinned wheels in `flatpak/python3-deps.yaml`
-  (cp313 / manylinux x86_64, with sha256). Bump URL and sha256 together, taken
+  (cp314 for GNOME 51 / manylinux x86_64, with sha256). Bump URL and sha256 together, taken
   from PyPI's JSON API.
 - GNOME runtime version appears in three places: `runtime-version` in
   `flatpak/net.kndy.Amphora.yaml`, `RUNTIME_VERSION`/`PY_VERSION` in

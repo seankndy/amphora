@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'   # matches the GNOME 50 runtime's Python
+          python-version: '3.14'   # matches the GNOME 51 runtime's Python
       - run: pip install cryptography requests pytest
       - run: python -m pytest tests/ -v
 
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # Keep in lockstep with release.yml and runtime-version in the manifest.
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
       - uses: actions/checkout@v7

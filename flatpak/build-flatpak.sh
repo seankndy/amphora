@@ -21,8 +21,8 @@ fi
 
 cd "$(dirname "$0")"
 
-RUNTIME_VERSION='50'
-PY_VERSION='313'   # Python shipped by org.gnome.Platform//50
+RUNTIME_VERSION='51'
+PY_VERSION='314'   # Python shipped by org.gnome.Platform//51
 FLATHUB='https://flathub.org/repo/flathub.flatpakrepo'
 WORK=/tmp/amphora-flatpak
 
@@ -91,7 +91,7 @@ if [[ "${1:-}" == "--bundle" ]]; then
     "${WORK}/build" net.kndy.Amphora.yaml
 
   # --runtime-repo embeds Flathub's location so installing the bundle on
-  # another machine can fetch org.gnome.Platform//50 automatically.
+  # another machine can fetch org.gnome.Platform//51 automatically.
   flatpak build-bundle "${WORK}/repo" net.kndy.Amphora.flatpak \
     net.kndy.Amphora --runtime-repo="${FLATHUB}"
 

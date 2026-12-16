@@ -48,9 +48,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     container:
-      # Pre-loaded with org.gnome.Platform/Sdk//50. Bump this tag in lockstep
+      # Pre-loaded with org.gnome.Platform/Sdk//51. Bump this tag in lockstep
       # with `runtime-version` in flatpak/net.kndy.Amphora.yaml.
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
       - name: Checkout
@@ -64,7 +64,7 @@ jobs:
           cache-key: flatpak-builder-${{ github.sha }}
           # Embed Flathub as the bundle's runtime source (== build-flatpak.sh's
           # `--runtime-repo`), so installing the released .flatpak on a fresh
-          # machine can auto-pull org.gnome.Platform//50.
+          # machine can auto-pull org.gnome.Platform//51.
           repository-url: https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Upload bundle artifact
